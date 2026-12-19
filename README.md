@@ -59,12 +59,16 @@ The firmware is a native ESP-IDF project (tested with ESP-IDF v6.1, target esp32
 No external libraries are needed: the SSD1306/SH1106 driver and the graphics routines live in components/oled.
 The original Arduino sketch is kept in arduino_original/.
 
-Options in main/orbit_os.cpp:
+Options in main/orbit.h:
 OLED_CHIP - OLED_SSD1306 (default) or OLED_SH1106 for 1.3" modules that use that chip.
 USE_KEYPAD - 0 = five buttons, 1 = 4x4 keypad (branch feature/keypad).
 
 Project structure:
-main/orbit_os.cpp - games, menus and main loop
+main/orbit_os.cpp - game engine dispatch, input handling, setup and main loop
+main/orbit.h, main/games.h - declarations shared between files
+main/core.cpp - display object, sound, buttons, starfield and high scores
+main/ui.cpp - common screens: boot, menus, high scores, settings, pause
+main/games/ - one file per game: snake, tetris, invaders, breakout, maze, flappy, dino, pong (plus countdown, shared by Breakout and Pong)
 main/arduino_shim.h - small replacement for the Arduino functions used (millis, tone, random, GPIO, Preferences/NVS...)
 components/oled - SSD1306/SH1106 I2C driver, 5x7 font and drawing functions
 docs - assembly diagrams
