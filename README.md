@@ -45,14 +45,25 @@ Rows R1-R4: GPIO6, 7, 10, 20 (outputs) | Columns C1-C4: GPIO0, 1, 3, 4 (inputs w
 Keys: 2 = UP, 4 = LEFT, 8 = DOWN, 6 = RIGHT, 5 = CENTER. No resistors or diodes are needed.
 Check the pin order of your keypad connector (usually R1 R2 R3 R4 C1 C2 C3 C4).
 
-Diagrams (pictorial assembly drawings, open the SVG in a browser):
-docs/orbit-os-esp32c3.svg - OLED, five buttons and buzzer
-docs/orbit-os-esp32c3-keypad.svg - OLED, 4x4 keypad and buzzer (branch feature/keypad)
-docs/pinout-esp32-c3-supermini.svg - board pinout
+Diagrams (pictorial assembly drawings; click an image to open it full size):
+
+Five buttons, OLED and buzzer (docs/orbit-os-esp32c3.svg):
+<a href="docs/orbit-os-esp32c3.svg"><img src="docs/orbit-os-esp32c3.svg" alt="ORBIT OS assembly diagram with five buttons" width="100%"></a>
+
+4x4 keypad, OLED and passive buzzer (docs/orbit-os-esp32c3-keypad.svg, branch feature/keypad):
+<a href="docs/orbit-os-esp32c3-keypad.svg"><img src="docs/orbit-os-esp32c3-keypad.svg" alt="ORBIT OS assembly diagram with 4x4 keypad" width="100%"></a>
+
+4x4 keypad, OLED and electromagnetic buzzer with a 2N2222 transistor (docs/orbit-os-esp32c3-keypad-npn.svg, branch feature/keypad):
+<a href="docs/orbit-os-esp32c3-keypad-npn.svg"><img src="docs/orbit-os-esp32c3-keypad-npn.svg" alt="ORBIT OS assembly diagram with keypad and transistor-driven buzzer" width="100%"></a>
+
+Board pinout (docs/pinout-esp32-c3-supermini.svg):
+<a href="docs/pinout-esp32-c3-supermini.svg"><img src="docs/pinout-esp32-c3-supermini.svg" alt="ESP32-C3 SuperMini pinout" width="60%"></a>
 
 Buzzer note: the firmware plays tones and melodies with tone() (LEDC PWM), so it needs a PASSIVE buzzer. An active buzzer has its own oscillator and only beeps at one fixed pitch, so the music and sound effects would not work.
 How to tell them apart: with a steady 3.3 V a passive buzzer only clicks, an active one beeps continuously. Active ones usually have a sticker over the hole.
-Drive: a piezo passive buzzer can be connected directly to the GPIO. An electromagnetic buzzer (a few ohms of coil resistance) draws more than the 20 mA a pin should supply and needs an NPN transistor (2N2222, 1 kOhm on the base) plus a 1N4148 flyback diode.
+Drive: a piezo passive buzzer can be connected directly to the GPIO. An electromagnetic buzzer (a few ohms of coil resistance) draws more than the 20 mA a pin should supply and needs a transistor:
+GPIO5 -> 1 kOhm -> base of a 2N2222 (NPN) | emitter -> GND | buzzer between 3V3 and the collector (+ to 3V3) | 1N4148 diode in parallel with the buzzer, band (cathode) towards 3V3.
+The diode absorbs the voltage spike of the coil when the transistor switches off. Check the E-B-C pin order of your transistor in its datasheet (it varies between models). Drawn in docs/orbit-os-esp32c3-keypad-npn.svg.
 
 Software:
 The firmware is a native ESP-IDF project (tested with ESP-IDF v6.1, target esp32c3).
