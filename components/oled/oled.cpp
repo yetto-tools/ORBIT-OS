@@ -7,6 +7,11 @@
 #include "freertos/task.h"
 #include "font5x7.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+
+#ifndef OLED_PERF
+#define OLED_PERF 0  // 1: registra cada 2 s el tiempo de display() y el periodo entre fotogramas
+#endif
 
 static const char *TAG = "oled";
 
@@ -14,7 +19,8 @@ static const char *TAG = "oled";
 
 bool Oled::begin(int sda, int scl, OledChip chip, uint8_t addr, uint32_t hz) {
   buf = (uint8_t *)calloc(W * ((H + 7) / 8), 1);
-  if (!buf) return false;
+  prev = (uint8_t *)calloc(W * ((H + 7) / 8), 1);
+  if (!buf || !prev) return false;
 
   i2c_master_bus_config_t bc = {};
   bc.i2c_port = I2C_NUM_0;
@@ -68,18 +74,49 @@ bool Oled::begin(int sda, int scl, OledChip chip, uint8_t addr, uint32_t hz) {
 void Oled::clearDisplay() { memset(buf, 0, W * ((H + 7) / 8)); }
 
 void Oled::display() {
-  uint8_t pkt[1 + 128];
-  pkt[0] = 0x40;
-  for (uint8_t p = 0; p < (H + 7) / 8; p++) {
-    // El SH1106 tiene 132 columnas de RAM: la visible empieza en la 2
-    // Página + columna baja + columna alta en una transacción (SH1106: columna inicial 2)
-    uint8_t cm[] = {0x00, (uint8_t)(0xB0 + p), (uint8_t)(colOffset & 0x0F), (uint8_t)(0x10 | (colOffset >> 4))};
-    esp_err_t e1 = i2c_master_transmit(dev, cm, sizeof(cm), 100);
-    memcpy(pkt + 1, buf + p * W, W);
-    esp_err_t e2 = i2c_master_transmit(dev, pkt, 1 + W, 100);
-    static int n = 0;
-    if ((e1 != ESP_OK || e2 != ESP_OK) && (n++ % 200) == 0) ESP_LOGE(TAG, "display() pagina %d: %s / %s", p, esp_err_to_name(e1), esp_err_to_name(e2));
+#if OLED_PERF
+  static int64_t t_prev = 0, t_acc = 0, p_acc = 0, t_log = 0;
+  static int n_acc = 0;
+  int64_t t0 = esp_timer_get_time();
+  if (t_prev) p_acc += t0 - t_prev;
+  t_prev = t0;
+#endif
+  // Una sola transaccion I2C por pagina (comandos encadenados con Co=1 + datos), y solo de las paginas que cambiaron desde el ultimo envio
+  uint8_t pkt[7 + 128];
+  const int paginas = (H + 7) / 8;
+  for (int p = 0; p < paginas; p++) {
+    const uint8_t *fila = buf + p * W;
+    uint8_t *ant = prev + p * W;
+    if (prevValido && memcmp(fila, ant, W) == 0) continue;
+    // SH1106: 132 columnas de RAM, la visible empieza en la columna colOffset
+    pkt[0] = 0x80; pkt[1] = 0xB0 + p;
+    pkt[2] = 0x80; pkt[3] = colOffset & 0x0F;
+    pkt[4] = 0x80; pkt[5] = 0x10 | (colOffset >> 4);
+    pkt[6] = 0x40;
+    memcpy(pkt + 7, fila, W);
+    esp_err_t e = i2c_master_transmit(dev, pkt, 7 + W, 100);
+    if (e == ESP_OK) {
+      memcpy(ant, fila, W);
+    } else {
+      prevValido = false;  // reenviar todo en el proximo fotograma
+      static int n = 0;
+      if ((n++ % 200) == 0) ESP_LOGE(TAG, "display() pagina %d: %s", p, esp_err_to_name(e));
+    }
   }
+  if (!prevValido) {
+    // primer envio completo hecho (o reintento): a partir de aqui se compara contra prev
+    bool ok = true;
+    for (int p = 0; p < paginas; p++) if (memcmp(buf + p * W, prev + p * W, W) != 0) { ok = false; break; }
+    prevValido = ok;
+  }
+#if OLED_PERF
+  int64_t t1 = esp_timer_get_time();
+  t_acc += t1 - t0; n_acc++;
+  if (t1 - t_log >= 2000000 && n_acc > 1) {
+    ESP_LOGI(TAG, "PERF display=%.2f ms  periodo=%.2f ms  fps=%.1f", t_acc / 1000.0 / n_acc, p_acc / 1000.0 / (n_acc - 1), 1e6 * (n_acc - 1) / (double)p_acc);
+    t_log = t1; t_acc = p_acc = 0; n_acc = 0; t_prev = 0;
+  }
+#endif
 }
 
 void Oled::drawPixel(int16_t x, int16_t y, uint16_t c) {
