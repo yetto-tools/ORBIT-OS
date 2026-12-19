@@ -20,6 +20,8 @@
 // Controlador de la pantalla: OLED_SSD1306 (por defecto) u OLED_SH1106
 #define OLED_CHIP OLED_SSD1306
 
+// Reloj I2C. 400 kHz es el maximo del datasheet; 1 MHz suele funcionar en los modulos SSD1306 y acelera mucho el refresco.
+#define OLED_I2C_HZ 1000000
 #define OLED_SDA 8
 #define OLED_SCL 9
 
@@ -30,7 +32,12 @@
 #define BTN_CENTER 2
 #define BUZZER_PIN 5
 
-#define FRAME_DELAY 25
+// Periodo fijo de cada fotograma (ms). Antes era 25 ms de espera + el tiempo de dibujo/I2C (~25 ms): la velocidad de los juegos
+// esta ajustada a ~20 fps, asi que se mantiene 50 ms exactos aunque ahora display() sea mas rapido.
+#define FRAME_PERIOD_MS 50
+#ifndef GAME_PERF
+#define GAME_PERF 0  // 1: mide cada juego (solo para desarrollo)
+#endif
 
 // Modo de entrada: 0 = 5 botones (UP 21, LEFT 20, DOWN 10, RIGHT 1, CENTER 2)
 //                  1 = keypad matricial 4x4: R1..R4 = GPIO6, 7, 10, 20 (salidas); C1..C4 = GPIO0, 1, 3, 4 (entradas con pull-up)

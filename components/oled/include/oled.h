@@ -19,7 +19,7 @@ class Oled {
   bool begin(int sda, int scl, OledChip chip = OLED_SSD1306, uint8_t addr = 0x3C, uint32_t hz = 400000);
 
   void clearDisplay();
-  void display();  // envía el framebuffer a la pantalla
+  void display();  // envía a la pantalla solo las páginas del framebuffer que cambiaron
 
   void drawPixel(int16_t x, int16_t y, uint16_t c);
   void drawLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint16_t c);
@@ -52,6 +52,8 @@ class Oled {
   uint16_t tc = SH110X_WHITE;
   uint8_t ts = 1;
   uint8_t *buf = nullptr;
+  uint8_t *prev = nullptr;   // lo ultimo enviado a la pantalla: solo se reenvian las paginas que cambian
+  bool prevValido = false;
   i2c_master_bus_handle_t bus = nullptr;
   i2c_master_dev_handle_t dev = nullptr;
 };

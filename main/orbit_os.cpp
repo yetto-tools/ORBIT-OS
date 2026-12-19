@@ -18,22 +18,24 @@
 // GAME INITIALIZATION
 // =====================================================
 
-void startGame() {
+void startGame() 
+{
   gameScore = 0;
   soundStart();
 
   breakoutCountdown = false;
-  pongCountdown = false;
+  pongCountdown     = false;
 
-  switch (selectedGame) {
-    case 0: initSnake(); break;
-    case 1: initTetris(); break;
+  switch (selectedGame) 
+  {
+    case 0: initSnake();    break;
+    case 1: initTetris();   break;
     case 2: initInvaders(); break;
     case 3: initBreakout(); break;
-    case 4: initMaze(); break;
-    case 5: initFlappy(); break;
-    case 6: initDino(); break;
-    case 7: initPong(); break;
+    case 4: initMaze();     break;
+    case 5: initFlappy();   break;
+    case 6: initDino();     break;
+    case 7: initPong();     break;
   }
 
   currentScreen = GAME_PLAYING;
@@ -43,7 +45,8 @@ void startGame() {
 // RESULT ANIMATION / GAME OVER / WIN
 // =====================================================
 
-void startEndAnimation(int target) {
+void startEndAnimation(int target) 
+{
   saveHighscore();
 
   breakoutCountdown = false;
@@ -55,19 +58,22 @@ void startEndAnimation(int target) {
   currentScreen = END_ANIMATION;
 }
 
-void finishGame() {
+void finishGame() 
+{
   if (currentScreen != GAME_PLAYING) return;
   soundLose();
   startEndAnimation(GAME_OVER);
 }
 
-void finishWin() {
+void finishWin() 
+{
   if (currentScreen != GAME_PLAYING) return;
   soundWin();
   startEndAnimation(YOU_WON);
 }
 
-void drawEndAnimation() {
+void drawEndAnimation() 
+{
   unsigned long elapsed = millis() - endAnimationStart;
   float progress = min(1.0f, elapsed / (float)END_ANIMATION_DURATION);
 
@@ -79,17 +85,17 @@ void drawEndAnimation() {
 
   display.display();
 
-  if (elapsed >= END_ANIMATION_DURATION) {
-    currentScreen = endTargetScreen;
-  }
+  if (elapsed >= END_ANIMATION_DURATION) currentScreen = endTargetScreen;
 }
 
 // =====================================================
 // GAME UPDATE
 // =====================================================
 
-void updateGame() {
-  switch (selectedGame) {
+void updateGame() 
+{
+  switch (selectedGame) 
+  {
     case 0:
       updateSnake();
       if (currentScreen == GAME_PLAYING) drawSnake();
@@ -136,8 +142,10 @@ void updateGame() {
 // INPUT HANDLING
 // =====================================================
 
-void handleInput() {
-  switch (currentScreen) {
+void handleInput() 
+{
+  switch (currentScreen) 
+  {
 
     case GAME_SELECTOR:
       // Links/Rechts wechseln durch die Spiele wie im Referenzvideo.
@@ -315,7 +323,7 @@ static void setupOrbit() {
     buttons[i].held = false;
   }
 
-  if (!display.begin(OLED_SDA, OLED_SCL, OLED_CHIP, 0x3C)) {
+  if (!display.begin(OLED_SDA, OLED_SCL, OLED_CHIP, 0x3C, OLED_I2C_HZ)) {
     ESP_LOGE("orbit", "No se pudo iniciar la pantalla OLED");
 
     while (true) {
@@ -395,11 +403,45 @@ static void loopOrbit() {
       break;
   }
 
-  delay(FRAME_DELAY);
+  static TickType_t ultimoFotograma = xTaskGetTickCount();
+  vTaskDelayUntil(&ultimoFotograma, pdMS_TO_TICKS(FRAME_PERIOD_MS));
 }
+
+#if GAME_PERF
+extern int64_t oled_perf_us;
+extern int32_t oled_perf_pages;
+// Medicion: cada juego se ejecuta SOLO (sin pulsar nada) 100 fotogramas al ritmo real y se mide cuanto tarda cada parte.
+static void medirJuegos() {
+  const char *nombres[] = {"SNAKE", "TETRIS", "INVADERS", "BREAKOUT", "MAZE", "FLAPPY", "DINO", "PONG"};
+  vTaskDelay(pdMS_TO_TICKS(1500));
+  for (int g = 0; g < 8; g++) {
+    selectedGame = g;
+    startGame();
+    int64_t total = 0, maxT = 0, disp = 0;
+    int32_t pages = 0, n = 0, reinicios = 0;
+    TickType_t ult = xTaskGetTickCount();
+    for (int f = 0; f < 100; f++) {
+      if (currentScreen != GAME_PLAYING) { startGame(); reinicios++; }
+      oled_perf_us = 0; oled_perf_pages = 0;
+      int64_t t0 = esp_timer_get_time();
+      updateGame();
+      int64_t dt = esp_timer_get_time() - t0;
+      total += dt; if (dt > maxT) maxT = dt;
+      disp += oled_perf_us; pages += oled_perf_pages; n++;
+      vTaskDelayUntil(&ult, pdMS_TO_TICKS(FRAME_PERIOD_MS));
+    }
+    printf("MEDIDA %-8s total=%5.2f ms (max %5.2f)  display=%5.2f ms  dibujo+logica=%5.2f ms  paginas=%.1f/8  reinicios=%d\n",
+           nombres[g], total / 1000.0 / n, maxT / 1000.0, disp / 1000.0 / n, (total - disp) / 1000.0 / n, pages / (double)n, (int)reinicios);
+  }
+  printf("MEDIDA fin\n");
+}
+#endif
 
 extern "C" void app_main(void) {
   setupOrbit();
+#if GAME_PERF
+  medirJuegos();
+#endif
   while (true) {
     loopOrbit();
   }

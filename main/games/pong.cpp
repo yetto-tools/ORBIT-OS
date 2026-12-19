@@ -171,7 +171,8 @@ void updatePong() {
   }
 }
 
-void drawPong() {
+void drawPong() 
+{
   // Leben links und Score mittig in der gemeinsamen Kopfzeile.
   drawGameFrame(0, pongLives);
 
@@ -179,13 +180,10 @@ void drawPong() {
   display.fillRect(120, (int)pongAIY - 7, 3, 14, SH110X_WHITE);
   display.fillCircle((int)pongBallX, (int)pongBallY, 2, SH110X_WHITE);
 
-  for (int y = 15; y < 62; y += 5) {
-    display.drawPixel(64, y, SH110X_WHITE);
-  }
+  for (int y = 15; y < 62; y += 5)  display.drawPixel(64, y, SH110X_WHITE);
 
-  if (pongCountdown) {
-    drawTransparentCountdown(pongCountdownStart, pongDX, 17);
-  }
+  if (pongCountdown)  drawTransparentCountdown(pongCountdownStart, pongDX, 17);
+  
 
   display.display();
 }
