@@ -32,6 +32,9 @@
 // Periodo fijo de cada fotograma (ms). Antes era 25 ms de espera + el tiempo de dibujo/I2C (~25 ms): la velocidad de los juegos
 // esta ajustada a ~20 fps, asi que se mantiene 50 ms exactos aunque ahora display() sea mas rapido.
 #define FRAME_PERIOD_MS 50
+#ifndef GAME_PERF
+#define GAME_PERF 0  // 1: mide cada juego (solo para desarrollo)
+#endif
 
 // Modo de entrada: 0 = 5 botones (UP 21, LEFT 20, DOWN 10, RIGHT 1, CENTER 2)
 //                  1 = keypad matricial 4x4: R1..R4 = GPIO6, 7, 10, 20 (salidas); C1..C4 = GPIO0, 1, 3, 4 (entradas con pull-up)
@@ -2462,8 +2465,41 @@ static void loopOrbit() {
   vTaskDelayUntil(&ultimoFotograma, pdMS_TO_TICKS(FRAME_PERIOD_MS));
 }
 
+#if GAME_PERF
+extern int64_t oled_perf_us;
+extern int32_t oled_perf_pages;
+// Medicion: cada juego se ejecuta SOLO (sin pulsar nada) 100 fotogramas al ritmo real y se mide cuanto tarda cada parte.
+static void medirJuegos() {
+  const char *nombres[] = {"SNAKE", "TETRIS", "INVADERS", "BREAKOUT", "MAZE", "FLAPPY", "DINO", "PONG"};
+  vTaskDelay(pdMS_TO_TICKS(1500));
+  for (int g = 0; g < 8; g++) {
+    selectedGame = g;
+    startGame();
+    int64_t total = 0, maxT = 0, disp = 0;
+    int32_t pages = 0, n = 0, reinicios = 0;
+    TickType_t ult = xTaskGetTickCount();
+    for (int f = 0; f < 100; f++) {
+      if (currentScreen != GAME_PLAYING) { startGame(); reinicios++; }
+      oled_perf_us = 0; oled_perf_pages = 0;
+      int64_t t0 = esp_timer_get_time();
+      updateGame();
+      int64_t dt = esp_timer_get_time() - t0;
+      total += dt; if (dt > maxT) maxT = dt;
+      disp += oled_perf_us; pages += oled_perf_pages; n++;
+      vTaskDelayUntil(&ult, pdMS_TO_TICKS(FRAME_PERIOD_MS));
+    }
+    printf("MEDIDA %-8s total=%5.2f ms (max %5.2f)  display=%5.2f ms  dibujo+logica=%5.2f ms  paginas=%.1f/8  reinicios=%d\n",
+           nombres[g], total / 1000.0 / n, maxT / 1000.0, disp / 1000.0 / n, (total - disp) / 1000.0 / n, pages / (double)n, (int)reinicios);
+  }
+  printf("MEDIDA fin\n");
+}
+#endif
+
 extern "C" void app_main(void) {
   setupOrbit();
+#if GAME_PERF
+  medirJuegos();
+#endif
   while (true) {
     loopOrbit();
   }

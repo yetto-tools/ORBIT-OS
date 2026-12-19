@@ -12,6 +12,13 @@
 #ifndef OLED_PERF
 #define OLED_PERF 0  // 1: registra cada 2 s el tiempo de display() y el periodo entre fotogramas
 #endif
+#ifndef OLED_PERF_QUIET
+#define OLED_PERF_QUIET 0
+#endif
+#if OLED_PERF
+int64_t oled_perf_us = 0;    // acumulado de tiempo en display()
+int32_t oled_perf_pages = 0; // acumulado de paginas realmente enviadas
+#endif
 
 static const char *TAG = "oled";
 
@@ -95,6 +102,9 @@ void Oled::display() {
     pkt[6] = 0x40;
     memcpy(pkt + 7, fila, W);
     esp_err_t e = i2c_master_transmit(dev, pkt, 7 + W, 100);
+#if OLED_PERF
+    oled_perf_pages++;
+#endif
     if (e == ESP_OK) {
       memcpy(ant, fila, W);
     } else {
@@ -111,8 +121,8 @@ void Oled::display() {
   }
 #if OLED_PERF
   int64_t t1 = esp_timer_get_time();
-  t_acc += t1 - t0; n_acc++;
-  if (t1 - t_log >= 2000000 && n_acc > 1) {
+  t_acc += t1 - t0; n_acc++; oled_perf_us += t1 - t0;
+  if (!OLED_PERF_QUIET && t1 - t_log >= 2000000 && n_acc > 1) {
     ESP_LOGI(TAG, "PERF display=%.2f ms  periodo=%.2f ms  fps=%.1f", t_acc / 1000.0 / n_acc, p_acc / 1000.0 / (n_acc - 1), 1e6 * (n_acc - 1) / (double)p_acc);
     t_log = t1; t_acc = p_acc = 0; n_acc = 0; t_prev = 0;
   }
