@@ -34,7 +34,7 @@ Use a TP4056 module with suitable battery protection, or provide separate protec
 
 Pin map (ESP32-C3 SuperMini):
 OLED SDA: GPIO8 | OLED SCL: GPIO9 | I2C address 0x3C (the default I2C pins of the board)
-Buzzer: GPIO5 (passive buzzer)
+Buzzer: GPIO5 (passive buzzer: + to GPIO5, - to GND)
 
 Controls, option A - five buttons (default, branch main):
 UP: GPIO21 | LEFT: GPIO20 | DOWN: GPIO10 | RIGHT: GPIO1 | CENTER: GPIO2
@@ -50,7 +50,9 @@ docs/orbit-os-esp32c3.svg - OLED, five buttons and buzzer
 docs/orbit-os-esp32c3-keypad.svg - OLED, 4x4 keypad and buzzer (branch feature/keypad)
 docs/pinout-esp32-c3-supermini.svg - board pinout
 
-Buzzer note: a piezo passive buzzer can be driven directly from the GPIO. An electromagnetic buzzer (a few ohms of coil resistance) draws more than the 20 mA a pin should supply and needs an NPN transistor (1 kOhm on the base) plus a flyback diode.
+Buzzer note: the firmware plays tones and melodies with tone() (LEDC PWM), so it needs a PASSIVE buzzer. An active buzzer has its own oscillator and only beeps at one fixed pitch, so the music and sound effects would not work.
+How to tell them apart: with a steady 3.3 V a passive buzzer only clicks, an active one beeps continuously. Active ones usually have a sticker over the hole.
+Drive: a piezo passive buzzer can be connected directly to the GPIO. An electromagnetic buzzer (a few ohms of coil resistance) draws more than the 20 mA a pin should supply and needs an NPN transistor (2N2222, 1 kOhm on the base) plus a 1N4148 flyback diode.
 
 Software:
 The firmware is a native ESP-IDF project (tested with ESP-IDF v6.1, target esp32c3).
