@@ -1,14 +1,14 @@
-ORBIT OS 2.0 – ESP32-C3 Mini Handheld
+ORBIT OS 2.0 – ESP32-C3 SuperMini Handheld
 
 Full tutorial on my TT: www.tiktok.com/@gpiox46
 
-ORBIT OS is a DIY handheld gaming console based on the ESP32-C3. It features a 128x64 I2C OLED display (SSD1306 or SH1106), five control buttons, a buzzer and eight built-in games.
+ORBIT OS is a DIY handheld gaming console based on the ESP32-C3. It features a 128x64 I2C OLED display (SSD1306 or SH1106), five control buttons (or a 4x4 matrix keypad), a buzzer and eight built-in games.
 
 Features:
-ESP32-C3 Mini microcontroller.
+ESP32-C3 SuperMini microcontroller board (native ESP-IDF firmware).
 128×64 I2C OLED display (SSD1306 by default, SH1106 supported).
 8 built-in games.
-Five physical control buttons.
+Five physical control buttons, or a 4x4 matrix keypad (branch feature/keypad).
 Buzzer sound effects.
 3000 mAh Li-Ion battery.
 TP4056 battery charging module.
@@ -23,7 +23,6 @@ Wiring Diagram:
 <img width="1024" height="1536" alt="image" src="https://github.com/user-attachments/assets/56a003e1-5b96-4935-9e56-561c6b591aa4" />
 
 Safety Notes:
-The display controller is selected with OLED_CHIP in main/orbit_os.cpp (OLED_SSD1306 by default, or OLED_SH1106 for 1.3" modules that use that chip).
 Always check the battery manufacturer's charging specifications.
 Verify the TP4056 PROG resistor before charging the battery.
 Set the step-up converter to 5V before connecting the ESP32.
@@ -33,30 +32,47 @@ The battery, charger, converter and ESP32 must have a common electrical ground.
 A standard TP4056 module does not necessarily provide proper load sharing. Avoid operating the handheld while charging unless the power circuit supports simultaneous charging and operation.
 Use a TP4056 module with suitable battery protection, or provide separate protection against over-discharge.
 
-Pin map (ESP32-C3):
-OLED SDA: GPIO8 | OLED SCL: GPIO9 | I2C address 0x3C (the default I2C pins of the ESP32-C3 SuperMini)
+Pin map (ESP32-C3 SuperMini):
+OLED SDA: GPIO8 | OLED SCL: GPIO9 | I2C address 0x3C (the default I2C pins of the board)
+Buzzer: GPIO5 (passive buzzer)
+
+Controls, option A - five buttons (default, branch main):
 UP: GPIO21 | LEFT: GPIO20 | DOWN: GPIO10 | RIGHT: GPIO1 | CENTER: GPIO2
-Buzzer: GPIO5
-Buttons connect the GPIO to GND (internal pull-ups are used).
-Assembly diagram: docs/orbit-os-esp32c3.svg
-Keypad prototype (4x4 matrix keypad instead of the buttons): docs/orbit-os-esp32c3-keypad.svg - set USE_KEYPAD to 1 in main/orbit_os.cpp.
-Keypad pins: R1-R4 = GPIO6, 7, 10, 20 | C1-C4 = GPIO0, 1, 3, 4. Keys: 2 = UP, 4 = LEFT, 8 = DOWN, 6 = RIGHT, 5 = CENTER.
+Each button connects its GPIO to GND. The firmware enables the internal pull-ups; an external 10 kOhm pull-up to 3V3 per button is optional (it is drawn in the diagram).
+
+Controls, option B - 4x4 matrix keypad (branch feature/keypad, USE_KEYPAD = 1):
+Rows R1-R4: GPIO6, 7, 10, 20 (outputs) | Columns C1-C4: GPIO0, 1, 3, 4 (inputs with internal pull-up)
+Keys: 2 = UP, 4 = LEFT, 8 = DOWN, 6 = RIGHT, 5 = CENTER. No resistors or diodes are needed.
+Check the pin order of your keypad connector (usually R1 R2 R3 R4 C1 C2 C3 C4).
+
+Diagrams (pictorial assembly drawings, open the SVG in a browser):
+docs/orbit-os-esp32c3.svg - OLED, five buttons and buzzer
+docs/orbit-os-esp32c3-keypad.svg - OLED, 4x4 keypad and buzzer (branch feature/keypad)
+docs/pinout-esp32-c3-supermini.svg - board pinout
+
+Buzzer note: a piezo passive buzzer can be driven directly from the GPIO. An electromagnetic buzzer (a few ohms of coil resistance) draws more than the 20 mA a pin should supply and needs an NPN transistor (1 kOhm on the base) plus a flyback diode.
 
 Software:
 The firmware is a native ESP-IDF project (tested with ESP-IDF v6.1, target esp32c3).
 No external libraries are needed: the SSD1306/SH1106 driver and the graphics routines live in components/oled.
 The original Arduino sketch is kept in arduino_original/.
 
+Options in main/orbit_os.cpp:
+OLED_CHIP - OLED_SSD1306 (default) or OLED_SH1106 for 1.3" modules that use that chip.
+USE_KEYPAD - 0 = five buttons, 1 = 4x4 keypad (branch feature/keypad).
+
 Project structure:
 main/orbit_os.cpp - games, menus and main loop
-main/arduino_shim.h - small replacement for the Arduino functions used (millis, tone, random, Preferences/NVS...)
+main/arduino_shim.h - small replacement for the Arduino functions used (millis, tone, random, GPIO, Preferences/NVS...)
 components/oled - SSD1306/SH1106 I2C driver, 5x7 font and drawing functions
+docs - assembly diagrams
 sdkconfig.defaults - target and console settings
 
 Build and flash with the ESP-IDF terminal:
 idf.py set-target esp32c3
 idf.py build
 idf.py -p COMx flash monitor
+If the board does not appear as a COM port, hold BOOT, press RST and release BOOT to enter download mode.
 
 Build and flash with VS Code (Espressif IDF extension):
 1. Open this folder in VS Code.
@@ -65,9 +81,10 @@ Build and flash with VS Code (Espressif IDF extension):
 4. Run "ESP-IDF: Build, Flash and Monitor".
 
 Notes:
-GPIO20/21 are used as buttons, so the console runs over the built-in USB Serial/JTAG (see sdkconfig.defaults).
+GPIO20/21 can be used as controls, so the console runs over the built-in USB Serial/JTAG (see sdkconfig.defaults).
 High scores and the sound setting are stored in NVS (namespace "orbit").
-GPIO2 is a strapping pin: do not hold the CENTER button while powering on or resetting.
+GPIO2, GPIO8 and GPIO9 are strapping pins: do not force them low while powering on or resetting (do not hold CENTER on GPIO2 at boot).
+ESP32-C3 GPIOs are 3.3 V only and do not tolerate 5 V.
 
 Project:
 ORBIT OS is a DIY maker project. The hardware and software can be modified and improved.
