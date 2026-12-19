@@ -39,6 +39,8 @@ UP: GPIO21 | LEFT: GPIO20 | DOWN: GPIO10 | RIGHT: GPIO1 | CENTER: GPIO2
 Buzzer: GPIO5
 Buttons connect the GPIO to GND (internal pull-ups are used).
 Assembly diagram: docs/orbit-os-esp32c3.svg
+Keypad prototype (4x4 matrix keypad instead of the buttons): docs/orbit-os-esp32c3-keypad.svg - set USE_KEYPAD to 1 in main/orbit_os.cpp.
+Keypad pins: R1-R4 = GPIO6, 7, 10, 20 | C1-C4 = GPIO0, 1, 3, 4. Keys: 2 = UP, 4 = LEFT, 8 = DOWN, 6 = RIGHT, 5 = CENTER.
 
 Software:
 The firmware is a native ESP-IDF project (tested with ESP-IDF v6.1, target esp32c3).

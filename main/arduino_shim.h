@@ -12,6 +12,7 @@
 #include "freertos/task.h"
 #include "esp_timer.h"
 #include "esp_random.h"
+#include "esp_rom_sys.h"
 #include "esp_log.h"
 #include "driver/gpio.h"
 #include "driver/ledc.h"
@@ -43,6 +44,14 @@ static inline void pinInputPullup(int pin) {
   c.pull_up_en = GPIO_PULLUP_ENABLE;
   gpio_config(&c);
 }
+static inline void pinOutput(int pin, int level) {
+  gpio_config_t c = {};
+  c.pin_bit_mask = 1ULL << pin;
+  c.mode = GPIO_MODE_OUTPUT;
+  gpio_config(&c);
+  gpio_set_level((gpio_num_t)pin, level);
+}
+static inline void digitalWrite(int pin, int level) { gpio_set_level((gpio_num_t)pin, level); }
 static inline int digitalRead(int pin) { return gpio_get_level((gpio_num_t)pin); }
 
 // ---- Buzzer: tone() con LEDC ----

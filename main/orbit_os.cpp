@@ -29,6 +29,17 @@
 
 #define FRAME_DELAY 25
 
+// Modo de entrada: 0 = 5 botones (UP 21, LEFT 20, DOWN 10, RIGHT 1, CENTER 2)
+//                  1 = keypad matricial 4x4: R1..R4 = GPIO6, 7, 10, 20 (salidas); C1..C4 = GPIO0, 1, 3, 4 (entradas con pull-up)
+//                      teclas: 2 = UP, 4 = LEFT, 8 = DOWN, 6 = RIGHT, 5 = CENTER
+#define USE_KEYPAD 0
+static const int KP_ROWS[4] = {6, 7, 10, 20};
+static const int KP_COLS[4] = {0, 1, 3, 4};
+// (fila, columna) de cada control, en el orden de buttons[]: UP, LEFT, DOWN, RIGHT, CENTER
+static const int KP_KEY[5][2] = {{0, 1}, {1, 0}, {2, 1}, {1, 2}, {1, 1}};
+#if USE_KEYPAD
+static uint8_t keypadMask = 0;  // bit i = control i pulsado
+#endif
 
 Oled display(128, 64);
 Preferences prefs;
@@ -79,8 +90,34 @@ Button buttons[5] = {
   {BTN_CENTER, HIGH, HIGH}
 };
 
+#if USE_KEYPAD
+static void keypadInit() {
+  for (int r = 0; r < 4; r++) pinOutput(KP_ROWS[r], HIGH);
+  for (int c = 0; c < 4; c++) pinInputPullup(KP_COLS[c]);
+}
+
+// Pone una fila a nivel bajo cada vez y lee las columnas: columna a 0 = tecla pulsada
+static void keypadScan() {
+  bool down[4][4] = {};
+  for (int r = 0; r < 4; r++) {
+    digitalWrite(KP_ROWS[r], LOW);
+    esp_rom_delay_us(10);
+    for (int c = 0; c < 4; c++) down[r][c] = (digitalRead(KP_COLS[c]) == LOW);
+    digitalWrite(KP_ROWS[r], HIGH);
+  }
+  keypadMask = 0;
+  for (int i = 0; i < 5; i++) if (down[KP_KEY[i][0]][KP_KEY[i][1]]) keypadMask |= (1 << i);
+}
+static int readButton(int i) { return (keypadMask >> i) & 1 ? LOW : HIGH; }
+#else
+static int readButton(int i) { return digitalRead(buttons[i].pin); }
+#endif
+
 void updateButtons() {
   unsigned long now = millis();
+#if USE_KEYPAD
+  keypadScan();
+#endif
 
   for (int i = 0; i < 5; i++) {
     Button &b = buttons[i];
@@ -90,7 +127,7 @@ void updateButtons() {
     b.repeatEvent = false;
     b.longEvent = false;
 
-    bool reading = digitalRead(b.pin);
+    bool reading = readButton(i);
 
     if (reading != b.lastReading) {
       b.lastChange = now;
@@ -2324,9 +2361,14 @@ void handleInput() {
 static void setupOrbit() {
   toneInit(BUZZER_PIN);
 
+#if USE_KEYPAD
+  keypadInit();
+#endif
   for (int i = 0; i < 5; i++) {
+#if !USE_KEYPAD
     pinInputPullup(buttons[i].pin);
-    buttons[i].stable = digitalRead(buttons[i].pin);
+#endif
+    buttons[i].stable = readButton(i);
     buttons[i].lastReading = buttons[i].stable;
     buttons[i].lastChange = millis();
     buttons[i].held = false;
