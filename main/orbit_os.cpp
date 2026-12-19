@@ -32,7 +32,7 @@
 // Modo de entrada: 0 = 5 botones (UP 21, LEFT 20, DOWN 10, RIGHT 1, CENTER 2)
 //                  1 = keypad matricial 4x4: R1..R4 = GPIO6, 7, 10, 20 (salidas); C1..C4 = GPIO0, 1, 3, 4 (entradas con pull-up)
 //                      teclas: 2 = UP, 4 = LEFT, 8 = DOWN, 6 = RIGHT, 5 = CENTER
-#define USE_KEYPAD 0
+#define USE_KEYPAD 1
 static const int KP_ROWS[4] = {6, 7, 10, 20};
 static const int KP_COLS[4] = {0, 1, 3, 4};
 // (fila, columna) de cada control, en el orden de buttons[]: UP, LEFT, DOWN, RIGHT, CENTER
